@@ -97,7 +97,8 @@ def get_data_quality_overview():
         "habitat_survey", "population_census", "migration_track", "rescue_record",
         "genetic_sample", "patrol_record", "photo_archive", "research_output",
         "threat_assessment", "equipment_mgmt", "public_education",
-        "cooperation_project", "data_analysis", "annual_summary",
+        "cooperation_project", "output_eligibility", "output_receipt",
+        "data_analysis", "annual_summary",
     ]
     quality = {}
     for mod in modules:

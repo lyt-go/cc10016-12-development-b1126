@@ -75,7 +75,28 @@
         <h3>登记{{ meta.entity }}</h3>
         <label v-for="field in meta.fields" :key="field" class="create-field">
           <span>{{ field }}</span>
-          <input v-model="createValues[field]" :data-testid="`create-${field}`" required />
+          <select
+            v-if="referenceMap[field]"
+            v-model="createValues[field]"
+            :data-testid="`create-${field}`"
+            :required="isRequired(field)"
+            @change="onReferenceChange(field)"
+          >
+            <option value="" disabled>请选择{{ field }}</option>
+            <option
+              v-for="option in referenceOptions(field)"
+              :key="String(option.id)"
+              :value="String(option[labelFieldOf(field)])"
+            >
+              {{ option[labelFieldOf(field)] }}
+            </option>
+          </select>
+          <input
+            v-else
+            v-model="createValues[field]"
+            :data-testid="`create-${field}`"
+            :required="isRequired(field)"
+          />
         </label>
         <div class="page-actions">
           <button class="btn" type="button" @click="showCreate = false">取消</button>
@@ -103,7 +124,7 @@ import {
   moduleMeta,
   runAction as applyAction,
 } from '@/api/backend-service'
-import type { EntryRow } from '@/data/types'
+import type { EntryRow, ReferenceField } from '@/data/types'
 
 const props = defineProps<{ moduleKey: string }>()
 const meta = moduleMeta(props.moduleKey)
@@ -115,12 +136,17 @@ const filterFields = meta.fields.slice(0, 3)
 const showCreate = ref(false)
 const creating = ref(false)
 const createValues = ref<Record<string, string>>({})
+// 引用字段下拉的真实记录，按模块缓存
+const referenceRows = ref<Record<string, EntryRow[]>>({})
+const referenceMap = computed<Record<string, ReferenceField>>(() =>
+  Object.fromEntries((meta.referenceFields ?? []).map((item) => [item.field, item])),
+)
 const stats = computed(() => [
   { label: meta.metrics[0], value: total.value },
   { label: meta.metrics[1], value: rows.value.filter((row) => row.status === meta.statuses[1]).length },
   {
     label: meta.metrics[2],
-    value: rows.value.filter((row) => row.status === meta.statuses[meta.statuses.length - 1]).length,
+    value: rows.value.filter((row) => String(row.status) === meta.statuses[meta.statuses.length - 1]).length,
   },
 ])
 const statusSummary = computed(() =>
@@ -129,6 +155,52 @@ const statusSummary = computed(() =>
     count: rows.value.filter((row) => String(row.status) === status).length,
   })),
 )
+
+function isRequired(field: string): boolean {
+  return meta.requiredFields ? meta.requiredFields.includes(field) : true
+}
+
+function labelFieldOf(field: string): string {
+  return referenceMap.value[field]?.labelField ?? ''
+}
+
+function referenceOptions(field: string): EntryRow[] {
+  const ref = referenceMap.value[field]
+  if (!ref) return []
+  let options = referenceRows.value[ref.module] ?? []
+  // 关联资格按已选归属项目过滤：同名机构只能选本项目的交付窗口
+  if (field === '关联资格' && createValues.value['归属项目']) {
+    const project = createValues.value['归属项目']
+    options = options.filter((row) => String(row['归属项目']) === project)
+  }
+  return options
+}
+
+async function loadReferenceRows() {
+  for (const ref of meta.referenceFields ?? []) {
+    if (!referenceRows.value[ref.module]) {
+      try {
+        const payload = await listEntries(ref.module, {})
+        referenceRows.value[ref.module] = payload.items
+      } catch {
+        referenceRows.value[ref.module] = []
+      }
+    }
+  }
+}
+
+function onReferenceChange(field: string) {
+  const ref = referenceMap.value[field]
+  if (!ref) return
+  const selected = (referenceRows.value[ref.module] ?? []).find(
+    (row) => String(row[ref.labelField]) === createValues.value[field],
+  )
+  if (!selected) return
+  // 选择真实合作项目后自动带出合作机构，保证成果归属与项目登记一致
+  if (field === '归属项目' && '合作机构' in selected && meta.fields.includes('合作机构')) {
+    createValues.value['合作机构'] = String(selected['合作机构'])
+  }
+}
 
 function resetFilters() {
   filters.value = {}
@@ -144,9 +216,10 @@ async function exportRows() {
   }
 }
 
-function openCreate() {
+async function openCreate() {
   createValues.value = Object.fromEntries(meta.fields.map((field) => [field, '']))
   errorMessage.value = ''
+  await loadReferenceRows()
   showCreate.value = true
 }
 

@@ -183,8 +183,8 @@ class TestAnnualSummary(unittest.TestCase):
 class TestStoreIntegrity(unittest.TestCase):
     """数据仓库完整性断言。"""
 
-    def test_all_18_modules_present(self):
-        """验证：18个业务模块全部注册。"""
+    def test_all_20_modules_present(self):
+        """验证：18个原始业务模块 + 成果接收资格/成果回执共20个模块全部注册。"""
         expected = {
             "species_register", "tracking_device", "location_record",
             "behavior_observe", "habitat_survey", "population_census",
@@ -192,6 +192,7 @@ class TestStoreIntegrity(unittest.TestCase):
             "patrol_record", "photo_archive", "research_output",
             "threat_assessment", "equipment_mgmt", "public_education",
             "cooperation_project", "data_analysis", "annual_summary",
+            "output_eligibility", "output_receipt",
         }
         actual = set(store.module_names())
         self.assertEqual(actual, expected)

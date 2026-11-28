@@ -6,6 +6,10 @@ from typing import Any
 from app.store import store
 
 
+class BusinessRuleError(Exception):
+    """业务规则校验失败（区别于必填字段缺失），路由层保留原始提示语。"""
+
+
 class BaseModuleService:
     MODULE = ""
     ENTITY = ""

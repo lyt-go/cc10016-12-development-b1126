@@ -8,6 +8,12 @@ export type EntryRow = {
   [field: string]: string | number | boolean
 }
 
+export type ReferenceField = {
+  field: string
+  module: string
+  labelField: string
+}
+
 export type ModuleMeta = {
   key: string
   name: string
@@ -18,6 +24,10 @@ export type ModuleMeta = {
   actions: string[]
   actionTargets: Record<string, string>
   metrics: string[]
+  /** 登记时必填的字段；缺省沿用全部字段 */
+  requiredFields?: string[]
+  /** 需从其他模块真实记录中选择的字段，登记表单渲染为下拉并按归属联动 */
+  referenceFields?: ReferenceField[]
 }
 
 export type PageResult = {
